@@ -131,8 +131,7 @@
             "type": "string"
           },
           "default": [
-            ".vscode/",
-            ".github/"
+            ".*"
           ],
           "description": "file extensions or paths to exclude from index like .gitignore",
               "examples": [
