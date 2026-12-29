@@ -1162,6 +1162,7 @@ function getViewHtml() {
       selected.clear();
       renderLanguages();
       onControlChange();
+      document.getElementById("languages").open = false;
     });
     action.addEventListener("click", () => {
       vscode.postMessage({ command: state.action });

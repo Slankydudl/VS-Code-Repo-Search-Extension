@@ -1,10 +1,10 @@
 {
   "name": "Repo-Search",
-  "displayName": "GitHub Repo Search",
+  "displayName": "Repo Code Examples",
   "icon": "images/icon.png",
   "description": "Full-text search for full file code templates stored in a GitHub repository.",
   "repository": {"type": "git", "url": "https://github.com/Slankydudl/VS-Code-Repo-Search-Extension"},
-  "version": "1.0.5",
+  "version": "1.0.6",
   "license": "MIT",
   "publisher": "Slankydudl",
   "engines": {
@@ -24,7 +24,7 @@
       "activitybar": [
         {
           "id": "repoSearch",
-          "title": "Repo Search",
+          "title": "Repo Examples",
           "icon": "images/activity-bar.svg"
         }
       ]
@@ -33,7 +33,7 @@
       "repoSearch": [
         {
           "id": "repoSearch.filesView",
-          "name": "Files",
+          "name": "Search",
           "type": "webview"
         }
       ]
