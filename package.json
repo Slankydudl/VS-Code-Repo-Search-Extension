@@ -4,7 +4,7 @@
   "icon": "images/icon.png",
   "description": "Full-text search for full file code templates stored in a GitHub repository.",
   "repository": {"type": "git", "url": "https://github.com/Slankydudl/VS-Code-Repo-Search-Extension"},
-  "version": "1.0.3",
+  "version": "1.0.4",
   "license": "MIT",
   "publisher": "Slankydudl",
   "engines": {
@@ -45,9 +45,19 @@
       },
       {
         "command": "repoSearch.refresh",
-        "title": "Repo Search: Refresh Index"
+        "title": "Repo Search: Refresh Index",
+        "icon": "$(refresh)"
       }
     ],
+    "menus": {
+      "view/title": [
+        {
+          "command": "repoSearch.refresh",
+          "when": "view == repoSearch.filesView",
+          "group": "navigation"
+        }
+      ]
+    },
     "configuration": {
       "title": "Repo Search",
       "properties": {

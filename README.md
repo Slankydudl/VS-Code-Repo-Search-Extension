@@ -16,8 +16,8 @@ The **Repo Search: Search** command in the Command Palette also works.
 
 Files are downloaded when first needed and again every
 `repoSearch.refreshSchedule` days (checked at startup), or at every startup if
-`repoSearch.refreshOnStartup` is enabled. Use **Refresh** in the sidebar to
-update sooner. Binary files and files over 5 MB are left out.
+`repoSearch.refreshOnStartup` is enabled. Use the **Refresh** icon at the top of
+the sidebar to update sooner. Binary files and files over 5 MB are left out.
 
 Repository access is required.
 

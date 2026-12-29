@@ -777,7 +777,7 @@ async function updateView(context) {
 async function onViewMessage(context, webview, message) {
   if (message.command === 'ready') {
     await updateView(context);
-  } else if (message.command === 'refresh' || message.command === 'signIn') {
+  } else if (message.command === 'signIn') {
     await refreshIndex(context, { interactive: true });
   } else if (message.command === 'settings') {
     await vscode.commands.executeCommand(
@@ -817,67 +817,144 @@ function getViewHtml() {
   <meta http-equiv="Content-Security-Policy"
     content="default-src 'none'; style-src 'nonce-${nonce}'; script-src 'nonce-${nonce}';">
   <style nonce="${nonce}">
-    body { padding: 8px 12px; }
+    body { margin: 0; padding: 0; }
     [hidden] { display: none !important; }
     input, button {
       box-sizing: border-box;
       font: inherit;
     }
-    input[type="search"], .primary { width: 100%; }
-    input[type="search"], #languages {
-      margin-bottom: 6px;
+    button { cursor: pointer; border: none; }
+    input[type="search"]:focus, button:focus-visible, summary:focus-visible {
+      outline: 1px solid var(--vscode-focusBorder);
+      outline-offset: -1px;
+    }
+    .search { padding: 6px 12px 2px; }
+    input[type="search"] {
+      width: 100%;
+      padding: 3px 6px;
       color: var(--vscode-input-foreground);
       background: var(--vscode-input-background);
       border: 1px solid var(--vscode-input-border, transparent);
+      border-radius: 4px;
     }
-    input[type="search"], #languages summary { padding: 4px; }
+    summary {
+      display: flex;
+      align-items: center;
+      height: 22px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    summary::before {
+      content: "";
+      flex: none;
+      width: 5px;
+      height: 5px;
+      margin: 0 6px 0 3px;
+      border: solid currentColor;
+      border-width: 1px 1px 0 0;
+      transform: rotate(45deg);
+    }
+    details[open] > summary::before { transform: rotate(135deg); }
+    #languages {
+      margin: 4px 12px 8px;
+      color: var(--vscode-input-foreground);
+      background: var(--vscode-input-background);
+      border: 1px solid var(--vscode-input-border, var(--vscode-widget-border, rgba(128, 128, 128, 0.35)));
+      border-radius: 4px;
+    }
+    #languages > summary { padding: 0 6px; height: 24px; }
+    #languages[open] > summary {
+      border-bottom: 1px solid var(--vscode-widget-border, rgba(128, 128, 128, 0.35));
+    }
+    summary span {
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
     #languageOptions { max-height: 12em; overflow-y: auto; }
-    #languageOptions label { display: block; padding: 1px 6px; cursor: pointer; }
-    summary { cursor: pointer; }
-    button { cursor: pointer; border: none; padding: 4px 8px; }
-    .primary {
+    #languageOptions label {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      height: 22px;
+      padding: 0 8px;
+      cursor: pointer;
+    }
+    #languageOptions input {
+      margin: 0;
+      accent-color: var(--vscode-button-background);
+    }
+    #clearLanguages {
+      padding: 2px 8px 4px;
+      color: var(--vscode-textLink-foreground);
+      background: transparent;
+    }
+    #message {
+      margin: 6px 12px;
+      color: var(--vscode-descriptionForeground);
+    }
+    #message:empty { display: none; }
+    #action {
+      display: block;
+      width: calc(100% - 24px);
+      margin: 6px 12px;
+      padding: 4px 8px;
+      border-radius: 4px;
       color: var(--vscode-button-foreground);
       background: var(--vscode-button-background);
     }
+    #action:hover { background: var(--vscode-button-hoverBackground); }
     ul { list-style: none; margin: 0; padding: 0; }
-    #list { margin: 8px 0; }
-    #list ul { padding-left: 12px; }
+    #list { margin-top: 4px; }
     #list summary, li button {
-      overflow: hidden;
-      white-space: nowrap;
-      text-overflow: ellipsis;
-      padding: 2px 0;
+      padding-right: 12px;
+      padding-left: calc(8px + var(--depth, 0) * 8px);
     }
     li button {
       display: block;
       width: 100%;
+      padding-block: 0;
+      line-height: 22px;
       text-align: left;
       color: var(--vscode-foreground);
       background: transparent;
     }
-    #list summary:hover, li button:hover {
+    #list summary:hover, li button:hover, #languageOptions label:hover {
       background: var(--vscode-list-hoverBackground);
     }
-    li span {
+    li button span {
       display: block;
       overflow: hidden;
       white-space: nowrap;
       text-overflow: ellipsis;
     }
+    /* Search results are cards, to set them apart from the file tree. */
+    .result button {
+      width: calc(100% - 24px);
+      margin: 0 12px 6px;
+      padding: 4px 8px;
+      border: 1px solid var(--vscode-widget-border, rgba(128, 128, 128, 0.35));
+      border-radius: 4px;
+    }
+    /* Lines file names up with folder names, which follow a chevron. */
+    .file { padding-left: 14px; }
     .name { font-weight: 600; }
-    .meta, .detail { color: var(--vscode-descriptionForeground); }
+    .meta, .detail {
+      color: var(--vscode-descriptionForeground);
+      line-height: 18px;
+    }
   </style>
 </head>
 <body>
-  <input id="search" type="search" placeholder="Search names, paths and contents" aria-label="Search files">
+  <div class="search">
+    <input id="search" type="search" placeholder="Search names, paths and contents" aria-label="Search files">
+  </div>
   <details id="languages">
-    <summary id="languagesSummary">Languages: all</summary>
+    <summary><span id="languagesSummary">Languages: all</span></summary>
     <div id="languageOptions"></div>
-    <button id="clearLanguages" class="primary">Show all languages</button>
+    <button id="clearLanguages">Show all languages</button>
   </details>
-  <button id="refresh" class="primary">Refresh</button>
   <p id="message" role="status"></p>
-  <button id="action" class="primary" hidden></button>
+  <button id="action" hidden></button>
   <ul id="list"></ul>
   <script nonce="${nonce}">
     const vscode = acquireVsCodeApi();
@@ -971,28 +1048,35 @@ function getViewHtml() {
       return root;
     }
 
-    function treeItems(node, parentPath) {
+    function treeItems(node, parentPath, depth) {
       const folders = [...node.folders]
         .sort(([a], [b]) => a.localeCompare(b))
-        .map(([name, child]) => folderItem(name, child, parentPath + name + "/"));
+        .map(([name, child]) => folderItem(name, child, parentPath + name + "/", depth));
       const files = node.files
         .sort((a, b) => a.name.localeCompare(b.name))
-        .map((file) => fileButton(file.path, [["file", file.name]]));
+        .map((file) => {
+          const item = fileButton(file.path, [["file", file.name]]);
+          item.style.setProperty("--depth", depth);
+          return item;
+        });
       return [...folders, ...files];
     }
 
-    function folderItem(name, node, path) {
+    function folderItem(name, node, path, depth) {
       const details = document.createElement("details");
       const summary = document.createElement("summary");
-      summary.textContent = name;
+      const label = document.createElement("span");
+      label.textContent = name;
+      summary.append(label);
       summary.title = path;
+      summary.style.setProperty("--depth", depth);
       const children = document.createElement("ul");
       details.append(summary, children);
 
       // Folder contents are only built once opened, to keep large repos quick.
       function fill() {
         if (!children.childElementCount) {
-          children.append(...treeItems(node, path));
+          children.append(...treeItems(node, path, depth + 1));
         }
       }
 
@@ -1028,15 +1112,17 @@ function getViewHtml() {
         const visible = state.files.filter(
           (file) => !active.length || active.includes(file.language)
         );
-        list.replaceChildren(...treeItems(buildTree(visible), ""));
+        list.replaceChildren(...treeItems(buildTree(visible), "", 0));
       } else {
-        list.replaceChildren(...(results || []).map((result) =>
-          fileButton(result.path, [
+        list.replaceChildren(...(results || []).map((result) => {
+          const item = fileButton(result.path, [
             ["name", result.name],
             ["meta", result.path],
             ["detail", result.detail]
-          ])
-        ));
+          ]);
+          item.className = "result";
+          return item;
+        }));
         if (!results) status = "Searching…";
         else if (!results.length) status = "No files matched that search.";
       }
@@ -1076,9 +1162,6 @@ function getViewHtml() {
       selected.clear();
       renderLanguages();
       onControlChange();
-    });
-    document.getElementById("refresh").addEventListener("click", () => {
-      vscode.postMessage({ command: "refresh" });
     });
     action.addEventListener("click", () => {
       vscode.postMessage({ command: state.action });
