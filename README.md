@@ -1,0 +1,40 @@
+# Repo Search
+
+Browse and search the files of a GitHub repository within VS Code, and open
+copies of them.
+
+## Usage
+
+1. Set `repoSearch.githubOwner` and `repoSearch.githubRepository` in Settings.
+2. Click the Repo Search icon in the Activity Bar.
+3. Sign in to GitHub when prompted.
+4. Browse the file tree, or search file names, paths and contents. Use
+   **Languages** to narrow either one to the languages you tick.
+5. Select a file to open a temporary copy of it.
+
+The **Repo Search: Search** command in the Command Palette also works.
+
+Files are downloaded when first needed and again every
+`repoSearch.refreshSchedule` days (checked at startup), or at every startup if
+`repoSearch.refreshOnStartup` is enabled. Use **Refresh** in the sidebar to
+update sooner. Binary files and files over 5 MB are left out.
+
+Repository access is required.
+
+## How to install
+
+1. Ctrl + SHift + P > Extensions: install from VSIX > Repo-Search.vsix
+
+## How to build yourself
+
+1. Requires Node.js to be installed
+2. run from the extension folder in terminal:  npm install --include=dev
+3. run from the extension folder in terminal:  npm run package
+4. say 'y' when prompted about LICENCE not found
+5. Ctrl + SHift + P > Extensions: install from VSIX > Repo-Search.vsix
+
+A push to `main` that changes the version in `package.json`, or edits the
+workflow, triggers a GitHub Action that packages the extension, publishes it to
+the VS Code Marketplace, and creates a GitHub Release containing the VSIX. The
+workflow can also be run manually from the Actions tab. An already published
+version or existing release is skipped.

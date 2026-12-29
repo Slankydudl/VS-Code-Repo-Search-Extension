@@ -1,0 +1,139 @@
+{
+  "name": "Repo-Search",
+  "displayName": "Repo-Search",
+  "description": "Full-text search for full file code templates stored in a GitHub repository.",
+  "version": "1.0.0",
+  "license": "MIT",
+  "publisher": "Slankydudl",
+  "engines": {
+    "vscode": "^1.96.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "activationEvents": [
+    "onStartupFinished",
+    "onCommand:repoSearch.search",
+    "onCommand:repoSearch.refresh"
+  ],
+  "main": "./extension.js",
+  "contributes": {
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "repoSearch",
+          "title": "Repo Search",
+          "icon": "images/activity-bar.svg"
+        }
+      ]
+    },
+    "views": {
+      "repoSearch": [
+        {
+          "id": "repoSearch.filesView",
+          "name": "Files",
+          "type": "webview"
+        }
+      ]
+    },
+    "commands": [
+      {
+        "command": "repoSearch.search",
+        "title": "Repo Search: Search"
+      },
+      {
+        "command": "repoSearch.refresh",
+        "title": "Repo Search: Refresh Index"
+      }
+    ],
+    "configuration": {
+      "title": "Repo Search",
+      "properties": {
+        "repoSearch.refreshOnStartup": {
+          "type": "boolean",
+          "default": false,
+          "description": "Automatically download and rebuild the code-library index when VS Code starts."
+        },
+        "repoSearch.refreshSchedule": {
+          "type": "integer",
+          "default": 7,
+          "minimum": 1,
+          "maximum": 365,
+          "description": "how many days to wait between update if refreshOnStartup is disabled"
+        },
+        "repoSearch.githubOwner": {
+          "type": "string",
+          "default": "",
+          "description": "GitHub account that owns the repository."
+        },
+        "repoSearch.githubRepository": {
+          "type": "string",
+          "default": "",
+          "description": "Name of the GitHub repository containing the code templates."
+        },
+        "repoSearch.githubBranch": {
+          "type": "string",
+          "default": "main",
+          "description": "Branch, tag, or commit to index."
+        },
+        "repoSearch.repositoryPath": {
+          "type": "string",
+          "default": "",
+          "description": "Optional repository subfolder to index, for example src/examples. Leave blank to search the whole repository."
+        },
+        "repoSearch.indexLanguageFilter": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [],
+          "description": "Optional list of file extensions to include in the index, for example .sql or .py. Leave empty to include every text file."
+        },
+        "repoSearch.maximumResults": {
+          "type": "integer",
+          "default": 100,
+          "minimum": 1,
+          "maximum": 1000,
+          "description": "Maximum number of search results shown."
+        },
+        "repoSearch.searchLanguageFilter": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [
+            "sql"
+          ],
+          "description": "Languages ticked by default in the 'Repo Search: Search' command. The sidebar has its own language filter."
+        },
+        "repoSearch.ignore": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": ["ARCHIVE/"],
+          "description": "file extensions or paths to exclude from index like .gitignore",
+              "examples": [
+                [
+                  "*.csv",
+                  "*.log",
+                  "**/archive/**",
+                  "generated/",
+                  "!generated/required.sql"
+                ]
+          ]
+        }
+      }
+    }
+  },
+  "scripts": {
+    "package": "vsce package"
+  },
+  "dependencies": {
+    "adm-zip": "^0.6.1",
+    "ignore": "^7.0.13"
+  },
+  "devDependencies": {
+    "@vscode/vsce": "^4.0.0"
+  }
+}

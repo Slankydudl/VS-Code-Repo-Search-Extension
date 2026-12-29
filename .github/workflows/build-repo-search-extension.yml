@@ -1,0 +1,132 @@
+name: Build Repo Search Extension
+
+on:
+  # Allow the workflow to be run manually from the Actions tab
+  workflow_dispatch:
+
+  push:
+    branches:
+      - main
+    paths:
+      - "package.json"
+      - ".github/workflows/build-repo-search-extension.yml"
+
+permissions:
+  contents: write
+  id-token: write
+
+jobs:
+  check:
+    name: Check whether a build is needed
+    runs-on: ubuntu-latest
+    outputs:
+      build: ${{ steps.changes.outputs.build }}
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Detect version or workflow change
+        id: changes
+        env:
+          BEFORE: ${{ github.event.before }}
+          WORKFLOW: .github/workflows/build-repo-search-extension.yml
+        run: |
+          build=false
+          # Manual runs, and pushes with no usable previous commit, always build
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ] || ! git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
+            build=true
+          else
+            old=$(git show "$BEFORE:package.json" | jq -r .version)
+            new=$(jq -r .version package.json)
+            if [ "$old" != "$new" ] || ! git diff --quiet "$BEFORE" "$GITHUB_SHA" -- "$WORKFLOW"; then
+              build=true
+            fi
+          fi
+          echo "build=$build" >> "$GITHUB_OUTPUT"
+
+  build:
+    name: Build and publish VSIX package
+    needs: check
+    if: needs.check.outputs.build == 'true'
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        working-directory: .
+
+    steps:
+      - name: Check out main
+        uses: actions/checkout@v7
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build extension
+        run: npm run compile --if-present
+
+      - name: Package extension
+        run: npx @vscode/vsce package --out Repo-Search.vsix
+
+      - name: Get version
+        id: version
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          echo "version=$VERSION" >> $GITHUB_OUTPUT
+          echo "tag=v$VERSION" >> $GITHUB_OUTPUT
+
+      - name: Publish extension to VS Code Marketplace
+        run: npx @vscode/vsce publish --packagePath Repo-Search.vsix --oidc --skip-duplicate
+
+      - name: Create GitHub Release
+        run: |
+          if gh release view "${{ steps.version.outputs.tag }}" >/dev/null 2>&1; then
+            echo "Release ${{ steps.version.outputs.tag }} already exists, skipping."
+            exit 0
+          fi
+          gh release create "${{ steps.version.outputs.tag }}" \
+            "Repo-Search.vsix" \
+            --target main \
+            --title "Repo Search ${{ steps.version.outputs.tag }}" \
+            --notes "
+          ### Summary
+          This extension connects to a GitHub repo and automatically fetches and indexes a local copy for browsing, searching and opening in new tabs.
+          Intended to be used for larger code examples than snippets.
+
+          ### Features
+          - Automatically keeps up to date with the repo.
+          - Browse the file tree and search repo code from the Repo Search icon in the Activity Bar.
+          - Is language aware and lets you filter for what language you want.
+
+          ### Install Instructions
+          1. Download Repo-Search.vsix.
+          2. Open VS Code.
+          3. Open your extensions or press Ctrl + Shift + X.
+          4. Click on the three dots at the top of the Extensions panel.
+          5. Click **Install from VSIX...**
+          6. Select the Repo-Search.vsix file in your Downloads folder.
+          7. Repo Search will appear in the Activity Bar. Click it, set your repository in Settings and sign in to GitHub.
+          8. Your extension will stay up to date with the code repo :)
+          "
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+      - name: Upload VSIX as workflow artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: Repo-Search-${{ steps.version.outputs.version }}
+          path: Repo-Search.vsix
+          if-no-files-found: error
+          retention-days: 30
