@@ -1,6 +1,7 @@
 {
   "name": "Repo-Search",
-  "displayName": "Repo-Search",
+  "displayName": "GitHub Repo Search",
+  "icon": "images/icon.png",
   "description": "Full-text search for full file code templates stored in a GitHub repository.",
   "version": "1.0.1",
   "license": "MIT",
