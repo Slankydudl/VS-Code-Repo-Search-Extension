@@ -47,6 +47,11 @@
         "command": "repoSearch.refresh",
         "title": "Repo Search: Refresh Index",
         "icon": "$(refresh)"
+      },
+      {
+        "command": "repoSearch.openSettings",
+        "title": "Repo Search: Open Settings",
+        "icon": "$(gear)"
       }
     ],
     "menus": {
@@ -54,7 +59,12 @@
         {
           "command": "repoSearch.refresh",
           "when": "view == repoSearch.filesView",
-          "group": "navigation"
+          "group": "navigation@1"
+        },
+        {
+          "command": "repoSearch.openSettings",
+          "when": "view == repoSearch.filesView",
+          "group": "navigation@2"
         }
       ]
     },
@@ -113,9 +123,6 @@
           "items": {
             "type": "string"
           },
-          "default": [
-            "sql"
-          ],
           "description": "Languages ticked by default in the 'Repo Search: Search' command. The sidebar has its own language filter."
         },
         "repoSearch.ignore": {
@@ -123,15 +130,17 @@
           "items": {
             "type": "string"
           },
-          "default": ["ARCHIVE/"],
+          "default": [
+            ".vscode/",
+            ".github/"
+          ],
           "description": "file extensions or paths to exclude from index like .gitignore",
               "examples": [
                 [
                   "*.csv",
                   "*.log",
-                  "**/archive/**",
-                  "generated/",
-                  "!generated/required.sql"
+                  ".vscode/",
+                  ".github/"
                 ]
           ]
         }

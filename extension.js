@@ -856,7 +856,7 @@ function getViewHtml() {
     }
     details[open] > summary::before { transform: rotate(135deg); }
     #languages {
-      margin: 4px 12px 8px;
+      margin: 6px 12px 0;
       color: var(--vscode-input-foreground);
       background: var(--vscode-input-background);
       border: 1px solid var(--vscode-input-border, var(--vscode-widget-border, rgba(128, 128, 128, 0.35)));
@@ -945,14 +945,14 @@ function getViewHtml() {
   </style>
 </head>
 <body>
-  <div class="search">
-    <input id="search" type="search" placeholder="Search names, paths and contents" aria-label="Search files">
-  </div>
   <details id="languages">
     <summary><span id="languagesSummary">Languages: all</span></summary>
     <div id="languageOptions"></div>
     <button id="clearLanguages">Show all languages</button>
   </details>
+  <div class="search">
+    <input id="search" type="search" placeholder="Search names, paths and contents" aria-label="Search files">
+  </div>
   <p id="message" role="status"></p>
   <button id="action" hidden></button>
   <ul id="list"></ul>
@@ -1233,6 +1233,12 @@ function activate(context) {
     vscode.commands.registerCommand(
       'repoSearch.search',
       () => searchLibrary(context)
+    ),
+    vscode.commands.registerCommand('repoSearch.openSettings', () =>
+      vscode.commands.executeCommand(
+        'workbench.action.openSettings',
+        `@ext:${context.extension.id}`
+      )
     ),
     vscode.commands.registerCommand('repoSearch.refresh', () =>
       reportErrors(async () => {
