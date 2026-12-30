@@ -14,9 +14,7 @@
     "Other"
   ],
   "activationEvents": [
-    "onStartupFinished",
-    "onCommand:repoSearch.search",
-    "onCommand:repoSearch.refresh"
+    "onStartupFinished"
   ],
   "main": "./extension.js",
   "contributes": {
@@ -34,7 +32,8 @@
         {
           "id": "repoSearch.filesView",
           "name": "Search",
-          "type": "webview"
+          "type": "webview",
+          "icon": "images/activity-bar.svg"
         }
       ]
     },

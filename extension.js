@@ -711,7 +711,12 @@ async function refreshIndex(context, { interactive }) {
 
 async function getViewState(context) {
   const settings = getSettings();
-  const state = { type: 'files', files: [], message: '' };
+  const state = {
+    type: 'files',
+    files: [],
+    message: '',
+    language: vscode.window.activeTextEditor?.document.languageId
+  };
 
   if (!settings.owner || !settings.repo) {
     return {
@@ -883,7 +888,8 @@ function getViewHtml() {
       margin: 0;
       accent-color: var(--vscode-button-background);
     }
-    #clearLanguages {
+    #currentLanguage, #clearLanguages {
+      display: block;
       padding: 2px 8px 4px;
       color: var(--vscode-textLink-foreground);
       background: transparent;
@@ -948,6 +954,7 @@ function getViewHtml() {
   <details id="languages">
     <summary><span id="languagesSummary">Languages: all</span></summary>
     <div id="languageOptions"></div>
+    <button id="currentLanguage">Current file language</button>
     <button id="clearLanguages">Show all languages</button>
   </details>
   <div class="search">
@@ -967,6 +974,7 @@ function getViewHtml() {
 
     const saved = vscode.getState() || {};
     const selected = new Set(saved.languages || []);
+    let filter = saved.filter === "current" ? "current" : "selected";
     const expanded = new Set(saved.expanded || []);
     search.value = saved.search || "";
 
@@ -980,12 +988,14 @@ function getViewHtml() {
       vscode.setState({
         search: search.value,
         languages: [...selected],
+        filter,
         expanded: [...expanded]
       });
     }
 
     // Saved languages that this repository doesn't have are ignored.
     function activeLanguages() {
+      if (filter === "current") return state.language ? [state.language] : [];
       return available.filter((language) => selected.has(language));
     }
 
@@ -994,8 +1004,9 @@ function getViewHtml() {
       languageOptions.replaceChildren(...available.map((language) => {
         const box = document.createElement("input");
         box.type = "checkbox";
-        box.checked = selected.has(language);
+        box.checked = filter !== "current" && selected.has(language);
         box.addEventListener("change", () => {
+          filter = "selected";
           if (box.checked) selected.add(language);
           else selected.delete(language);
           onControlChange();
@@ -1102,8 +1113,11 @@ function getViewHtml() {
 
     function render() {
       const active = activeLanguages();
-      languagesSummary.textContent =
-        "Languages: " + (active.length ? active.join(", ") : "all");
+      const currentLabel = "Current file language: " + (state.language || "no file open");
+      document.getElementById("currentLanguage").textContent = currentLabel;
+      languagesSummary.textContent = filter === "current"
+        ? currentLabel
+        : "Languages: " + (active.length ? active.join(", ") : "all");
 
       const searching = Boolean(search.value.trim()) && state.files.length > 0;
       let status = state.message;
@@ -1158,7 +1172,15 @@ function getViewHtml() {
     }
 
     search.addEventListener("input", onControlChange);
+    document.getElementById("currentLanguage").addEventListener("click", () => {
+      filter = "current";
+      selected.clear();
+      renderLanguages();
+      onControlChange();
+      document.getElementById("languages").open = false;
+    });
     document.getElementById("clearLanguages").addEventListener("click", () => {
+      filter = "selected";
       selected.clear();
       renderLanguages();
       onControlChange();
@@ -1174,6 +1196,7 @@ function getViewHtml() {
       } else {
         state = event.data;
         renderLanguages();
+        results = null;
         requestSearch();
       }
       render();
@@ -1263,6 +1286,8 @@ function activate(context) {
         void updateView(context);
       }, 2000);
     }),
+    vscode.window.onDidChangeActiveTextEditor(() => void updateView(context)),
+    vscode.workspace.onDidOpenTextDocument(() => void updateView(context)),
     vscode.authentication.onDidChangeSessions(event => {
       if (event.provider.id !== 'github') return;
 

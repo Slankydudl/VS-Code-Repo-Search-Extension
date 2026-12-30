@@ -12,6 +12,10 @@ copies of them.
    **Languages** to narrow either one to the languages you tick.
 5. Select a file to open a temporary copy of it.
 
+In the language dropdown, tick one or more available languages, choose
+**Current file language**, or choose **Show all languages**. If no file is
+open, the current-file filter shows all files.
+
 The **Repo Search: Search** command in the Command Palette also works.
 
 Files are downloaded when first needed and again every
