@@ -812,7 +812,7 @@ async function onViewMessage(context, webview, message) {
 }
 
 // Repository content is untrusted: the webview script only renders it with textContent.
-function getViewHtml() {
+function getViewHtml(cspSource, codiconsUri) {
   const nonce = randomBytes(16).toString('base64');
 
   return `<!DOCTYPE html>
@@ -820,7 +820,8 @@ function getViewHtml() {
 <head>
   <meta charset="UTF-8">
   <meta http-equiv="Content-Security-Policy"
-    content="default-src 'none'; style-src 'nonce-${nonce}'; script-src 'nonce-${nonce}';">
+    content="default-src 'none'; style-src ${cspSource} 'nonce-${nonce}'; font-src ${cspSource}; script-src 'nonce-${nonce}';">
+  <link rel="stylesheet" href="${codiconsUri}">
   <style nonce="${nonce}">
     body { margin: 0; padding: 0; }
     [hidden] { display: none !important; }
@@ -833,7 +834,12 @@ function getViewHtml() {
       outline: 1px solid var(--vscode-focusBorder);
       outline-offset: -1px;
     }
-    .search { padding: 6px 12px 2px; }
+    /* The margin keeps the divider clear of the sides. */
+    .search {
+      margin: 0 12px;
+      padding: 6px 0 8px;
+      border-bottom: 1px solid var(--vscode-sideBarSectionHeader-border, rgba(128, 128, 128, 0.35));
+    }
     input[type="search"] {
       width: 100%;
       padding: 3px 6px;
@@ -845,21 +851,18 @@ function getViewHtml() {
     summary {
       display: flex;
       align-items: center;
+      gap: 6px;
       height: 22px;
       cursor: pointer;
       white-space: nowrap;
     }
-    summary::before {
-      content: "";
-      flex: none;
-      width: 5px;
-      height: 5px;
-      margin: 0 6px 0 3px;
-      border: solid currentColor;
-      border-width: 1px 1px 0 0;
-      transform: rotate(45deg);
+    .codicon { flex: none; }
+    details[open] > summary > .codicon-chevron-right { transform: rotate(90deg); }
+    .label, .result span {
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
     }
-    details[open] > summary::before { transform: rotate(135deg); }
     #languages {
       margin: 6px 12px 0;
       color: var(--vscode-input-foreground);
@@ -867,13 +870,9 @@ function getViewHtml() {
       border: 1px solid var(--vscode-input-border, var(--vscode-widget-border, rgba(128, 128, 128, 0.35)));
       border-radius: 4px;
     }
-    #languages > summary { padding: 0 6px; height: 24px; }
+    #languages > summary { padding: 0 4px; height: 24px; }
     #languages[open] > summary {
       border-bottom: 1px solid var(--vscode-widget-border, rgba(128, 128, 128, 0.35));
-    }
-    summary span {
-      overflow: hidden;
-      text-overflow: ellipsis;
     }
     #languageOptions { max-height: 12em; overflow-y: auto; }
     #languageOptions label {
@@ -910,39 +909,72 @@ function getViewHtml() {
     }
     #action:hover { background: var(--vscode-button-hoverBackground); }
     ul { list-style: none; margin: 0; padding: 0; }
-    #list { margin-top: 4px; }
-    #list summary, li button {
-      padding-right: 12px;
-      padding-left: calc(8px + var(--depth, 0) * 8px);
+    #list {
+      --indent: 12px;
+      margin-top: 4px;
+      color: var(--vscode-sideBar-foreground, var(--vscode-foreground));
     }
     li button {
-      display: block;
       width: 100%;
-      padding-block: 0;
-      line-height: 22px;
       text-align: left;
-      color: var(--vscode-foreground);
+      color: inherit;
       background: transparent;
     }
-    #list summary:hover, li button:hover, #languageOptions label:hover {
+    /* Tree rows follow the Explorer: 22px tall with a 16px icon column. */
+    #list summary, .file button {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      height: 22px;
+      padding: 0 12px 0 calc(8px + var(--depth, 0) * var(--indent));
+      user-select: none;
+    }
+    #list summary:hover, #list button:hover, #languageOptions label:hover {
+      color: var(--vscode-list-hoverForeground, inherit);
       background: var(--vscode-list-hoverBackground);
     }
-    li button span {
-      display: block;
-      overflow: hidden;
-      white-space: nowrap;
-      text-overflow: ellipsis;
+    #list button.selected {
+      color: var(--vscode-list-inactiveSelectionForeground, inherit);
+      background: var(--vscode-list-inactiveSelectionBackground);
+    }
+    #list button.selected:focus {
+      color: var(--vscode-list-activeSelectionForeground);
+      background: var(--vscode-list-activeSelectionBackground);
+    }
+    /* Indent guides, shown while the pointer is over the tree. */
+    #list details > ul { position: relative; }
+    #list details > ul::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: calc(16px + var(--depth) * var(--indent));
+      border-left: 1px solid transparent;
+      pointer-events: none;
+    }
+    #list:hover details > ul::before {
+      border-color: var(--vscode-tree-indentGuidesStroke);
+    }
+    .blue { color: var(--vscode-charts-blue); }
+    .green { color: var(--vscode-charts-green); }
+    .orange { color: var(--vscode-charts-orange); }
+    .purple { color: var(--vscode-charts-purple); }
+    .red { color: var(--vscode-charts-red); }
+    .yellow { color: var(--vscode-charts-yellow); }
+    #list button.selected:focus .codicon {
+      color: var(--vscode-list-activeSelectionIconForeground, inherit);
     }
     /* Search results are cards, to set them apart from the file tree. */
     .result button {
+      display: block;
       width: calc(100% - 24px);
       margin: 0 12px 6px;
       padding: 4px 8px;
+      line-height: 22px;
       border: 1px solid var(--vscode-widget-border, rgba(128, 128, 128, 0.35));
       border-radius: 4px;
     }
-    /* Lines file names up with folder names, which follow a chevron. */
-    .file { padding-left: 14px; }
+    .result span { display: block; }
     .name { font-weight: 600; }
     .meta, .detail {
       color: var(--vscode-descriptionForeground);
@@ -952,7 +984,10 @@ function getViewHtml() {
 </head>
 <body>
   <details id="languages">
-    <summary><span id="languagesSummary">Languages: all</span></summary>
+    <summary>
+      <span class="codicon codicon-chevron-right" aria-hidden="true"></span>
+      <span id="languagesSummary" class="label">Languages: all</span>
+    </summary>
     <div id="languageOptions"></div>
     <button id="currentLanguage">Current file language</button>
     <button id="clearLanguages">Show all languages</button>
@@ -976,7 +1011,34 @@ function getViewHtml() {
     const selected = new Set(saved.languages || []);
     let filter = saved.filter === "current" ? "current" : "selected";
     const expanded = new Set(saved.expanded || []);
+    let activePath = saved.activePath;
     search.value = saved.search || "";
+
+    // Codicon and colour for each language, like the Explorer's file icons.
+    const fileIcons = {
+      css: ["symbol-color", "blue"],
+      csv: ["table", "green"],
+      html: ["code", "orange"],
+      ini: ["gear", "purple"],
+      javascript: ["file-code", "yellow"],
+      json: ["json", "yellow"],
+      jsonc: ["json", "yellow"],
+      julia: ["file-code", "purple"],
+      markdown: ["markdown", "blue"],
+      plaintext: ["file", ""],
+      powershell: ["terminal-powershell", "blue"],
+      properties: ["gear", "purple"],
+      python: ["python", "blue"],
+      r: ["graph", "blue"],
+      sas: ["graph", "orange"],
+      scss: ["symbol-color", "purple"],
+      shellscript: ["terminal", "green"],
+      sql: ["database", "red"],
+      toml: ["gear", "purple"],
+      typescript: ["file-code", "blue"],
+      xml: ["code", "orange"],
+      yaml: ["gear", "purple"]
+    };
 
     let state = { message: "Loading files…", files: [] };
     let available = [];
@@ -989,8 +1051,16 @@ function getViewHtml() {
         search: search.value,
         languages: [...selected],
         filter,
-        expanded: [...expanded]
+        expanded: [...expanded],
+        activePath
       });
+    }
+
+    function iconElement(name, color) {
+      const icon = document.createElement("span");
+      icon.className = "codicon codicon-" + name + " " + (color || "");
+      icon.ariaHidden = "true";
+      return icon;
     }
 
     // Saved languages that this repository doesn't have are ignored.
@@ -1018,9 +1088,11 @@ function getViewHtml() {
       }));
     }
 
-    function fileButton(path, lines) {
+    function fileButton(path, lines, icon) {
       const button = document.createElement("button");
       button.title = path;
+      if (path === activePath) button.classList.add("selected");
+      if (icon) button.append(iconElement(...icon));
 
       for (const [className, text] of lines) {
         const line = document.createElement("span");
@@ -1030,6 +1102,10 @@ function getViewHtml() {
       }
 
       button.addEventListener("click", () => {
+        list.querySelector(".selected")?.classList.remove("selected");
+        button.classList.add("selected");
+        activePath = path;
+        save();
         vscode.postMessage({ command: "open", path });
       });
 
@@ -1053,7 +1129,7 @@ function getViewHtml() {
           node = node.folders.get(part);
         }
 
-        node.files.push({ name, path: file.path });
+        node.files.push({ name, path: file.path, language: file.language });
       }
 
       return root;
@@ -1066,7 +1142,12 @@ function getViewHtml() {
       const files = node.files
         .sort((a, b) => a.name.localeCompare(b.name))
         .map((file) => {
-          const item = fileButton(file.path, [["file", file.name]]);
+          const item = fileButton(
+            file.path,
+            [["label", file.name]],
+            fileIcons[file.language] || ["file-code", ""]
+          );
+          item.className = "file";
           item.style.setProperty("--depth", depth);
           return item;
         });
@@ -1074,14 +1155,24 @@ function getViewHtml() {
     }
 
     function folderItem(name, node, path, depth) {
+      // Like the Explorer, show a chain of single-folder directories as one row.
+      while (!node.files.length && node.folders.size === 1) {
+        const [[childName, child]] = node.folders;
+        name += "/" + childName;
+        path += childName + "/";
+        node = child;
+      }
+
       const details = document.createElement("details");
       const summary = document.createElement("summary");
       const label = document.createElement("span");
+      label.className = "label";
       label.textContent = name;
-      summary.append(label);
+      summary.append(iconElement("chevron-right"), label);
       summary.title = path;
       summary.style.setProperty("--depth", depth);
       const children = document.createElement("ul");
+      children.style.setProperty("--depth", depth);
       details.append(summary, children);
 
       // Folder contents are only built once opened, to keep large repos quick.
@@ -1234,7 +1325,14 @@ function activate(context) {
   const filesViewProvider = {
     resolveWebviewView(webviewView) {
       filesView = webviewView;
-      webviewView.webview.options = { enableScripts: true };
+      const codicons = vscode.Uri.joinPath(
+        context.extensionUri,
+        'node_modules', '@vscode', 'codicons', 'dist'
+      );
+      webviewView.webview.options = {
+        enableScripts: true,
+        localResourceRoots: [codicons]
+      };
       webviewView.webview.onDidReceiveMessage(message =>
         void reportErrors(() =>
           onViewMessage(context, webviewView.webview, message)
@@ -1243,7 +1341,12 @@ function activate(context) {
       webviewView.onDidDispose(() => {
         filesView = undefined;
       });
-      webviewView.webview.html = getViewHtml();
+      webviewView.webview.html = getViewHtml(
+        webviewView.webview.cspSource,
+        webviewView.webview.asWebviewUri(
+          vscode.Uri.joinPath(codicons, 'codicon.css')
+        )
+      );
     }
   };
 

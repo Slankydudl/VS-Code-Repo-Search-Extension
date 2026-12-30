@@ -8,7 +8,7 @@ const vm = require("node:vm");
 const source = fs.readFileSync(path.join(__dirname, "../extension.js"), "utf8");
 
 test("sidebar language choices filter the tree and searches", () => {
-  const htmlFunction = source.slice(source.indexOf("function getViewHtml()"), source.indexOf("\nfunction activate(context)"));
+  const htmlFunction = source.slice(source.indexOf("function getViewHtml("), source.indexOf("\nfunction activate(context)"));
   const html = vm.runInNewContext(htmlFunction + "\ngetViewHtml()", { randomBytes });
 
   class Element {
@@ -49,7 +49,7 @@ test("sidebar language choices filter the tree and searches", () => {
       { path: "b.sql", language: "sql" }
     ]
   } });
-  const names = () => elements.list.children.map((item) => item.children[0].children[0].textContent);
+  const names = () => elements.list.children.map((item) => item.children[0].children.at(-1).textContent);
 
   update("python");
   assert.deepEqual(names(), ["a.py", "b.sql"]);
@@ -80,6 +80,15 @@ test("sidebar language choices filter the tree and searches", () => {
   timer();
   assert.deepEqual(Array.from(posted.at(-1).languages), ["sql"]);
   assert.equal(saved.filter, "current");
+
+  // A chain of single folders shares one row.
+  elements.search.value = "";
+  window.handlers.message({ data: {
+    type: "files", files: [{ path: "src/examples/a.py", language: "python" }]
+  } });
+  const summary = elements.list.children[0].children[0].children[0];
+  assert.equal(summary.children.at(-1).textContent, "src/examples");
+  assert.equal(summary.title, "src/examples/");
 });
 
 test("view state tracks the active editor language", async () => {
