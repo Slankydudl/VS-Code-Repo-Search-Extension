@@ -4,12 +4,25 @@ const fs = require("node:fs");
 const path = require("node:path");
 const test = require("node:test");
 const vm = require("node:vm");
+const { fileIcon, iconStyles } = require("../seti");
 
 const source = fs.readFileSync(path.join(__dirname, "../extension.js"), "utf8");
 
+test("file icons follow Seti's precedence and light colours", () => {
+  // A file name beats an extension, which beats the language.
+  assert.equal(fileIcon("docs/README.md", "markdown"), "_info");
+  assert.equal(fileIcon("style.css.map", "json"), "_css");
+  assert.equal(fileIcon("src/main.py", "python"), "_python");
+  assert.equal(fileIcon("data.unknown", "constructor"), "_default");
+
+  const css = iconStyles("font.woff");
+  assert.match(css, /\n\.seti-_python::before \{ content: "\\E07B"; color: #519aba; \}/);
+  assert.match(css, /\.vscode-light[^\n]* \.seti-_python::before \{ color: #498ba7; \}/);
+});
+
 test("sidebar language choices filter the tree and searches", () => {
   const htmlFunction = source.slice(source.indexOf("function getViewHtml("), source.indexOf("\nfunction activate(context)"));
-  const html = vm.runInNewContext(htmlFunction + "\ngetViewHtml()", { randomBytes });
+  const html = vm.runInNewContext(htmlFunction + "\ngetViewHtml()", { randomBytes, iconStyles });
 
   class Element {
     constructor() {
@@ -45,14 +58,15 @@ test("sidebar language choices filter the tree and searches", () => {
   });
   const update = (language) => window.handlers.message({ data: {
     type: "files", language, files: [
-      { path: "a.py", language: "python" },
-      { path: "b.sql", language: "sql" }
+      { path: "a.py", language: "python", icon: "_python" },
+      { path: "b.sql", language: "sql", icon: "_db" }
     ]
   } });
   const names = () => elements.list.children.map((item) => item.children[0].children.at(-1).textContent);
 
   update("python");
   assert.deepEqual(names(), ["a.py", "b.sql"]);
+  assert.equal(elements.list.children[0].children[0].children[0].className, "seti seti-_python");
   const sql = elements.languageOptions.children[1].children[0];
   sql.checked = true;
   sql.trigger("change");
@@ -99,10 +113,12 @@ test("view state tracks the active editor language", async () => {
     getSettings: () => ({ owner: "owner", repo: "repo" }),
     loadIndex: async () => ({ meta: {}, files: [{ path: "a.py", language: "python" }] }),
     isSameRepository: () => true,
+    iconFor: (file) => fileIcon(file.path, file.language),
     lastError: undefined,
     pendingRefresh: undefined
   };
   const getState = vm.runInNewContext(getViewState + "\ngetViewState", context);
+  assert.equal((await getState({})).files[0].icon, "_python");
   assert.equal((await getState({})).language, "python");
   vscode.window.activeTextEditor.document.languageId = "sql";
   assert.equal((await getState({})).language, "sql");

@@ -4,7 +4,7 @@
   "icon": "images/icon.png",
   "description": "Full-text search for full file code templates stored in a GitHub repository.",
   "repository": {"type": "git", "url": "https://github.com/Slankydudl/VS-Code-Repo-Search-Extension"},
-  "version": "1.1.0",
+  "version": "1.1.1",
   "license": "MIT",
   "publisher": "Slankydudl",
   "engines": {
@@ -146,7 +146,9 @@
     }
   },
   "scripts": {
-    "package": "vsce package"
+    "package": "vsce package",
+    "test": "node --test",
+    "update-seti": "node scripts/update-seti.js"
   },
   "dependencies": {
     "@vscode/codicons": "^0.0.46-24",

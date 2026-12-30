@@ -18,6 +18,9 @@ open, the current-file filter shows all files.
 
 The **Repo Search: Search** command in the Command Palette also works.
 
+File icons are from Seti, VS Code's default file icon theme, whichever theme you
+have selected. See [Credits](#credits).
+
 Files are downloaded when first needed and again every
 `repoSearch.refreshSchedule` days (checked at startup), or at every startup if
 `repoSearch.refreshOnStartup` is enabled. Use the **Refresh** icon at the top of
@@ -42,4 +45,17 @@ A push to `main` that changes the version in `package.json`, or edits the
 workflow, triggers a GitHub Action that packages the extension, publishes it to
 the VS Code Marketplace, and creates a GitHub Release containing the VSIX. The
 workflow can also be run manually from the Actions tab. An already published
-version or existing release is skipped.
+version or existing release is skipped. Nothing is published if `npm test` fails.
+
+To update the file icons to those of another VS Code release, run
+`npm run update-seti -- <version>` (for example `1.151.1`), then `npm test`.
+`media/seti/VERSION.txt` records the release in use.
+
+## Credits
+
+- File icons: [Seti UI](https://github.com/jesseweed/seti-ui) by Jesse Weed, as
+  packaged with VS Code. MIT License; see the
+  [notices](media/seti/ThirdPartyNotices.txt).
+- Interface icons: [Codicons](https://github.com/microsoft/vscode-codicons) by
+  Microsoft, used unmodified under
+  [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).

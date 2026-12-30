@@ -3,6 +3,7 @@ const AdmZip = require('adm-zip');
 const path = require('path');
 const ignore = require('ignore');
 const { randomBytes } = require('crypto');
+const { fileIcon, iconStyles } = require('./seti');
 
 const INDEX_FILE = 'index.json';
 const LEGACY_STATE_KEYS = ['repoSearch.index.v1', 'repoSearch.indexMeta.v1'];
@@ -24,6 +25,19 @@ const FALLBACK_LANGUAGE_BY_EXTENSION = {
 
 
 const LANGUAGE_BY_EXTENSION = buildLanguageMap();
+
+// Files such as Dockerfile get their language, and so their icon, from their name.
+const LANGUAGE_BY_FILE_NAME = new Map(
+  vscode.extensions.all
+    .flatMap(extension => extension.packageJSON?.contributes?.languages ?? [])
+    .flatMap(language => (language.filenames ?? [])
+      .map(name => [name.toLowerCase(), language.id]))
+);
+
+function iconFor(file) {
+  const name = path.posix.basename(file.path).toLowerCase();
+  return fileIcon(file.path, LANGUAGE_BY_FILE_NAME.get(name) ?? file.language);
+}
 
 function buildLanguageMap() {
   const map = {};
@@ -744,7 +758,8 @@ async function getViewState(context) {
       message,
       files: index.files.map(file => ({
         path: file.path,
-        language: file.language
+        language: file.language,
+        icon: iconFor(file)
       }))
     };
   }
@@ -812,7 +827,7 @@ async function onViewMessage(context, webview, message) {
 }
 
 // Repository content is untrusted: the webview script only renders it with textContent.
-function getViewHtml(cspSource, codiconsUri) {
+function getViewHtml(cspSource, codiconsUri, setiFontUri) {
   const nonce = randomBytes(16).toString('base64');
 
   return `<!DOCTYPE html>
@@ -823,6 +838,7 @@ function getViewHtml(cspSource, codiconsUri) {
     content="default-src 'none'; style-src ${cspSource} 'nonce-${nonce}'; font-src ${cspSource}; script-src 'nonce-${nonce}';">
   <link rel="stylesheet" href="${codiconsUri}">
   <style nonce="${nonce}">
+    ${iconStyles(setiFontUri)}
     body { margin: 0; padding: 0; }
     [hidden] { display: none !important; }
     input, button {
@@ -955,12 +971,6 @@ function getViewHtml(cspSource, codiconsUri) {
     #list:hover details > ul::before {
       border-color: var(--vscode-tree-indentGuidesStroke);
     }
-    .blue { color: var(--vscode-charts-blue); }
-    .green { color: var(--vscode-charts-green); }
-    .orange { color: var(--vscode-charts-orange); }
-    .purple { color: var(--vscode-charts-purple); }
-    .red { color: var(--vscode-charts-red); }
-    .yellow { color: var(--vscode-charts-yellow); }
     #list button.selected:focus .codicon {
       color: var(--vscode-list-activeSelectionIconForeground, inherit);
     }
@@ -1014,32 +1024,6 @@ function getViewHtml(cspSource, codiconsUri) {
     let activePath = saved.activePath;
     search.value = saved.search || "";
 
-    // Codicon and colour for each language, like the Explorer's file icons.
-    const fileIcons = {
-      css: ["symbol-color", "blue"],
-      csv: ["table", "green"],
-      html: ["code", "orange"],
-      ini: ["gear", "purple"],
-      javascript: ["file-code", "yellow"],
-      json: ["json", "yellow"],
-      jsonc: ["json", "yellow"],
-      julia: ["file-code", "purple"],
-      markdown: ["markdown", "blue"],
-      plaintext: ["file", ""],
-      powershell: ["terminal-powershell", "blue"],
-      properties: ["gear", "purple"],
-      python: ["python", "blue"],
-      r: ["graph", "blue"],
-      sas: ["graph", "orange"],
-      scss: ["symbol-color", "purple"],
-      shellscript: ["terminal", "green"],
-      sql: ["database", "red"],
-      toml: ["gear", "purple"],
-      typescript: ["file-code", "blue"],
-      xml: ["code", "orange"],
-      yaml: ["gear", "purple"]
-    };
-
     let state = { message: "Loading files…", files: [] };
     let available = [];
     let results = null;
@@ -1056,9 +1040,9 @@ function getViewHtml(cspSource, codiconsUri) {
       });
     }
 
-    function iconElement(name, color) {
+    function iconElement(classes) {
       const icon = document.createElement("span");
-      icon.className = "codicon codicon-" + name + " " + (color || "");
+      icon.className = classes;
       icon.ariaHidden = "true";
       return icon;
     }
@@ -1092,7 +1076,7 @@ function getViewHtml(cspSource, codiconsUri) {
       const button = document.createElement("button");
       button.title = path;
       if (path === activePath) button.classList.add("selected");
-      if (icon) button.append(iconElement(...icon));
+      if (icon) button.append(iconElement("seti seti-" + icon));
 
       for (const [className, text] of lines) {
         const line = document.createElement("span");
@@ -1129,7 +1113,7 @@ function getViewHtml(cspSource, codiconsUri) {
           node = node.folders.get(part);
         }
 
-        node.files.push({ name, path: file.path, language: file.language });
+        node.files.push({ name, path: file.path, icon: file.icon });
       }
 
       return root;
@@ -1142,11 +1126,7 @@ function getViewHtml(cspSource, codiconsUri) {
       const files = node.files
         .sort((a, b) => a.name.localeCompare(b.name))
         .map((file) => {
-          const item = fileButton(
-            file.path,
-            [["label", file.name]],
-            fileIcons[file.language] || ["file-code", ""]
-          );
+          const item = fileButton(file.path, [["label", file.name]], file.icon);
           item.className = "file";
           item.style.setProperty("--depth", depth);
           return item;
@@ -1168,7 +1148,7 @@ function getViewHtml(cspSource, codiconsUri) {
       const label = document.createElement("span");
       label.className = "label";
       label.textContent = name;
-      summary.append(iconElement("chevron-right"), label);
+      summary.append(iconElement("codicon codicon-chevron-right"), label);
       summary.title = path;
       summary.style.setProperty("--depth", depth);
       const children = document.createElement("ul");
@@ -1329,9 +1309,10 @@ function activate(context) {
         context.extensionUri,
         'node_modules', '@vscode', 'codicons', 'dist'
       );
+      const seti = vscode.Uri.joinPath(context.extensionUri, 'media', 'seti');
       webviewView.webview.options = {
         enableScripts: true,
-        localResourceRoots: [codicons]
+        localResourceRoots: [codicons, seti]
       };
       webviewView.webview.onDidReceiveMessage(message =>
         void reportErrors(() =>
@@ -1345,6 +1326,9 @@ function activate(context) {
         webviewView.webview.cspSource,
         webviewView.webview.asWebviewUri(
           vscode.Uri.joinPath(codicons, 'codicon.css')
+        ),
+        webviewView.webview.asWebviewUri(
+          vscode.Uri.joinPath(seti, 'seti.woff')
         )
       );
     }
