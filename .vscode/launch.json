@@ -12,7 +12,7 @@
       "console": "integratedTerminal"
     },
     {
-      "name": "Run Repo Search Extension",
+      "name": "Run Repo Example",
       "type": "extensionHost",
       "request": "launch",
       "args": [
