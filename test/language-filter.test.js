@@ -131,6 +131,7 @@ test("editor and language-mode changes refresh the view", () => {
   const handlers = {};
   const disposable = { dispose() {} };
   let updates = 0;
+  let cleanups = 0;
   const vscode = {
     window: {
       registerWebviewViewProvider: () => disposable,
@@ -146,9 +147,11 @@ test("editor and language-mode changes refresh the view", () => {
   const run = vm.runInNewContext(activate + "\nactivate", {
     vscode, console, LEGACY_STATE_KEYS: [], setTimeout, clearTimeout,
     runAutomaticRefresh: async () => {},
+    cleanupCopies: async () => { cleanups++; },
     updateView: async () => { updates++; }
   });
   run({ subscriptions: [], globalState: { update() {} } });
+  assert.equal(cleanups, 1);
   handlers.editor();
   handlers.document();
   assert.equal(updates, 2);

@@ -571,6 +571,24 @@ async function openCopy(context, file) {
   await vscode.window.showTextDocument(document, { preview: false });
 }
 
+async function cleanupCopies(context) {
+  const copiesUri = vscode.Uri.joinPath(context.globalStorageUri, 'copies');
+  await vscode.workspace.fs.createDirectory(copiesUri);
+  const entries = await vscode.workspace.fs.readDirectory(copiesUri);
+  const cutoff = Date.now() - 24 * 60 * 60 * 1000;
+
+  for (const [name, type] of entries) {
+    if (type !== vscode.FileType.File) continue;
+
+    const uri = vscode.Uri.joinPath(copiesUri, name);
+    const stat = await vscode.workspace.fs.stat(uri);
+    if (stat.type !== vscode.FileType.File || stat.mtime >= cutoff) continue;
+    if (vscode.workspace.textDocuments.some(document => document.uri.toString() === uri.toString())) continue;
+
+    await vscode.workspace.fs.delete(uri);
+  }
+}
+
 function searchFiles(files, query, languages, limit) {
   const queryTerms = query.toLowerCase().trim().split(/\s+/).filter(Boolean);
 
@@ -1385,6 +1403,7 @@ function activate(context) {
   );
 
   // Do not block extension activation while checking or refreshing.
+  void reportErrors(() => cleanupCopies(context));
   refreshInBackground();
 }
 
